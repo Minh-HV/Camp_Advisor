@@ -14,12 +14,20 @@ const methodOverride = require('method-override');
 const passport = require('passport');
 const LocalStrategy = require('passport-local');
 const User = require('./models/user');
-
 const userRoutes = require('./routes/users');
 const campgroundRoutes = require('./routes/campgrounds');
 const reviewRoutes = require('./routes/reviews');
+const mongoSanitize = require('express-mongo-sanitize');
+const sanitizeV5 = require('./utils/mongoSanitizeV5.js');
+const helmet = require('helmet');
+const { MongoStore } = require('connect-mongo');
 
-mongoose.connect('mongodb://localhost:27017/camp_advisor');
+// const dbUrl = process.env.DB_URL;
+
+// mongoose.connect(dbUrl);
+
+const dbUrl = 'mongodb://localhost:27017/camp_advisor';
+mongoose.connect(dbUrl);
 
 const db = mongoose.connection;
 db.on("error", console.error.bind(console, "connection error: "));
@@ -32,25 +40,46 @@ const app = express();
 app.engine('ejs', ejsMate);
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+app.set('query parser', 'extended');
 
 app.use(express.urlencoded({extended: true}));
 app.use(methodOverride('_method'));
 
+
+const store = MongoStore.create({
+    mongoUrl: dbUrl,
+    touchAfter: 24 * 60 * 60,
+    crypto: {
+        secret: 'thisshouldbeabettersecret!'
+    }
+});
+
+store.on("error", function (e) {
+    console.log("Session store error", e)
+})
+
 const sessionConfig = {
+    store,
     secret: 'needbettersecret',
     resave: false,
     saveUninitialized: true,
     cookie: {
+        // secure: true,
         expires: Date.now() + 1000 * 60 * 60 * 24 * 7,
         maxAge: 1000 * 60 * 60 * 24 * 7
     }
 }
 
+
+
 app.use(session(sessionConfig));
 app.use(flash());
+app.use(helmet({ contentSecurityPolicy: false }));
 
 app.use(passport.initialize());
 app.use(passport.session());
+
+
 passport.use(new LocalStrategy(User.authenticate()));
 
 passport.serializeUser(User.serializeUser());
@@ -71,7 +100,7 @@ app.use('/', userRoutes);
 app.use('/campgrounds', campgroundRoutes);
 app.use('/campgrounds/:id/reviews', reviewRoutes);
 app.use(express.static(path.join(__dirname, 'public')));
-
+app.use(sanitizeV5({ replaceWith: '_' }));
 
 app.get('/', (req, res) => {
     res.render('home')
