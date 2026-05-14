@@ -26,8 +26,10 @@ const { MongoStore } = require('connect-mongo');
 
 // mongoose.connect(dbUrl);
 
-const dbUrl = 'mongodb://localhost:27017/camp_advisor';
-mongoose.connect(dbUrl);
+const dbUrl = process.env.DB_URL;
+mongoose.connect(dbUrl)
+    .then(() => console.log("DB connected"))
+    .catch(err => console.log(err));;
 
 const db = mongoose.connection;
 db.on("error", console.error.bind(console, "connection error: "));
