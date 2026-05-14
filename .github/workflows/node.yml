@@ -22,3 +22,12 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t campadvisor .
+
+      - name: Run tests
+        run: npm test
+
+      - name: Run Docker container
+        run: |
+          docker run -d -p 3000:3000 campadvisor
+          sleep 5
+          curl http://localhost:3000 || exit 1
